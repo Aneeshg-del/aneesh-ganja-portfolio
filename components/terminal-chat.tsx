@@ -14,157 +14,147 @@ export type TerminalChatHandle = { run: (query: string) => void }
 type Message = { role: 'user' | 'assistant'; text: string; streaming?: boolean }
 
 const chips = [
-  { label: '📊 Execute Uber Metrics Trace', query: 'get_uber_metrics' },
-  { label: '🛠️ Inspect Tech Stack', query: 'list_capabilities' },
-  { label: '📜 View 72-Point SOP Playbook', query: 'trace_experience' },
-  { label: '📅 Schedule Call / Contact', query: 'open_contact_channel' },
+  { label: '📊 Execute Uber Metrics Trace', query: 'Execute Uber Metrics Trace' },
+  { label: '🛠️ Inspect Tech Stack', query: 'Inspect Tech Stack' },
+  { label: '📜 View 72-Point SOP Playbook', query: 'View 72-Point SOP Playbook' },
+  { label: '📅 Schedule Call / Contact', query: 'Schedule Call / Contact' },
 ]
-
-function respond(query: string): string {
-  const q = query.toLowerCase()
-  if (q.includes('get_uber_metrics') || q.includes('metric')) {
-    return 'Uber Project Sandbox telemetry: +84% processing velocity surge, loop compressed from 30 days to 11 days, 19.02% yield ranking #1 POC globally, and 95.8% SLA compliance across a 72-point governance playbook.'
-  }
-  if (q.includes('list_capabilities') || q.includes('tech') || q.includes('stack')) {
-    return 'Core capabilities: Business Process Re-engineering, Advanced Excel modeling, Jira workflow governance, Jotform automation, SLA design, and cross-border compliance auditing. Operating model tuned for high-velocity program operations.'
-  }
-  if (q.includes('trace_experience') || q.includes('playbook') || q.includes('sop')) {
-    return 'The 72-Point SOP Playbook codifies every checkpoint of the Uber operations loop — intake, validation, escalation, and audit gates — enabling reproducible 95.8% SLA compliance and the fastest POC turnaround recorded globally.'
-  }
-  if (q.includes('open_contact_channel') || q.includes('contact') || q.includes('call') || q.includes('schedule')) {
-    return 'Contact channel open. Aneesh is online in Hyderabad and accepting requests. Route a scheduling ping to aneesh@persona.dev and a synchronous slot will be provisioned within one business cycle.'
-  }
-  return `Query received: "${query}". Aneesh specializes in program operations and process engineering. Try a tool trigger like get_uber_metrics, list_capabilities, trace_experience, or open_contact_channel.`
-}
 
 export const TerminalChat = forwardRef<TerminalChatHandle>(function TerminalChat(_props, ref) {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      text: 'Persona online. Ask about metrics, capabilities, or the operating playbook — or fire a tool trigger.',
+      text: 'Persona online. Ask about metrics, capabilities, languages, or the operating playbook — or schedule a call directly on my calendar.',
     },
   ])
   const [input, setInput] = useState('')
-  const [busy, setBusy] = useState(false)
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const busyRef = useRef(false)
+  const [loading, setLoading] = useState(false)
+  const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages])
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, loading])
 
-  function stream(fullText: string) {
-    const words = fullText.split(' ')
-    let i = 0
-    setMessages((m) => [...m, { role: 'assistant', text: '', streaming: true }])
-    const id = setInterval(() => {
-      i += 1
-      setMessages((m) => {
-        const next = [...m]
-        const last = next[next.length - 1]
-        if (last?.streaming) {
-          last.text = words.slice(0, i).join(' ')
-        }
-        return next
-      })
-      if (i >= words.length) {
-        clearInterval(id)
-        setMessages((m) => {
-          const next = [...m]
-          const last = next[next.length - 1]
-          if (last) last.streaming = false
-          return next
-        })
-        busyRef.current = false
-        setBusy(false)
-      }
-    }, 45)
-  }
+  const sendQuery = async (queryText: string) => {
+    const trimmed = queryText.trim()
+    if (!trimmed || loading) return
 
-  function send(query: string) {
-    const trimmed = query.trim()
-    if (!trimmed || busyRef.current) return
-    busyRef.current = true
-    setBusy(true)
-    setMessages((m) => [...m, { role: 'user', text: trimmed }])
+    const userMsg: Message = { role: 'user', text: trimmed }
+    setMessages((prev) => [...prev, userMsg])
     setInput('')
-    setTimeout(() => stream(respond(trimmed)), 350)
+    setLoading(true)
+
+    try {
+      // Map existing message history into role/content structure for Gemini backend
+      const apiMessages = [...messages, userMsg].map((m) => ({
+        role: m.role,
+        content: m.text,
+      }))
+
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: apiMessages }),
+      })
+
+      const data = await res.json()
+      const replyText = data?.content || 'System offline. Unable to parse query response.'
+
+      setMessages((prev) => [...prev, { role: 'assistant', text: replyText }])
+    } catch (err) {
+      console.error('API connection error:', err)
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: 'Terminal error: Unable to connect to LLM core.' },
+      ])
+    } finally {
+      setLoading(false)
+    }
   }
 
-  useImperativeHandle(ref, () => ({ run: (q: string) => send(q) }))
+  useImperativeHandle(ref, () => ({
+    run: (query: string) => {
+      sendQuery(query)
+    },
+  }))
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    sendQuery(input)
+  }
 
   return (
-    <section
-      aria-label="Terminal chat assistant"
-      className="scanlines relative flex h-[520px] flex-col overflow-hidden rounded-xl border border-border glass glow-cyan"
-    >
-      <div className="flex items-center gap-2 border-b border-border bg-secondary/60 px-4 py-2.5">
-        <Sparkles className="h-4 w-4 text-primary" aria-hidden />
-        <span className="text-xs font-semibold text-foreground">Persona Assistant</span>
-        <span className="ml-auto flex items-center gap-1.5 text-xs text-accent">
-          <span className="pulse-dot inline-block h-2 w-2 rounded-full bg-accent" />
-          live
-        </span>
+    <div className="flex flex-col h-[520px] rounded-xl border border-cyan-500/20 bg-slate-950/80 p-4 font-mono text-xs shadow-2xl backdrop-blur-md">
+      {/* Header */}
+      <div className="flex items-center justify-between pb-3 border-b border-cyan-500/20">
+        <div className="flex items-center gap-2 text-cyan-400">
+          <Sparkles className="w-4 h-4 animate-pulse" />
+          <span className="font-semibold tracking-wider">Persona Assistant</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+          <span className="text-[10px] text-emerald-400">live</span>
+        </div>
       </div>
 
-      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4 text-[13px]">
-        {messages.map((m, i) => (
-          <div key={i} className={m.role === 'user' ? 'text-right' : 'text-left'}>
-            {m.role === 'user' ? (
-              <p className="inline-block max-w-[85%] rounded-lg border border-border bg-secondary px-3 py-2 text-left text-secondary-foreground">
-                <span className="text-primary">aneesh@persona:~$</span> {m.text}
-              </p>
-            ) : (
-              <p className="inline-block max-w-[90%] rounded-lg border border-primary/20 bg-background/50 px-3 py-2 leading-relaxed text-foreground">
-                <span className="mr-1 text-accent">›</span>
-                {m.text}
-                {m.streaming && <span className="cursor-blink ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 bg-primary" />}
-              </p>
-            )}
+      {/* Message Feed */}
+      <div className="flex-1 overflow-y-auto my-3 space-y-3 pr-2 scrollbar-thin scrollbar-thumb-slate-800">
+        {messages.map((m, idx) => (
+          <div
+            key={idx}
+            className={`p-3 rounded-lg max-w-[85%] ${
+              m.role === 'user'
+                ? 'ml-auto bg-cyan-950/60 border border-cyan-500/30 text-cyan-100'
+                : 'mr-auto bg-slate-900/80 border border-slate-800 text-slate-200'
+            }`}
+          >
+            <div className="text-[10px] text-slate-400 mb-1">
+              {m.role === 'user' ? 'aneesh@persona:~$' : '› Gemini 1.5 Flash'}
+            </div>
+            <div className="whitespace-pre-wrap leading-relaxed">{m.text}</div>
           </div>
+        ))}
+        {loading && (
+          <div className="p-3 rounded-lg max-w-[85%] mr-auto bg-slate-900/80 border border-slate-800 text-cyan-400 animate-pulse">
+            Processing telemetry query...
+          </div>
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Quick Action Chips */}
+      <div className="flex flex-wrap gap-1.5 mb-3">
+        {chips.map((chip, i) => (
+          <button
+            key={i}
+            onClick={() => sendQuery(chip.query)}
+            disabled={loading}
+            className="px-2.5 py-1 text-[11px] rounded-md border border-cyan-500/20 bg-cyan-950/30 text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400 transition-all text-left disabled:opacity-50"
+          >
+            {chip.label}
+          </button>
         ))}
       </div>
 
-      <div className="border-t border-border p-3">
-        <div className="mb-2.5 flex flex-wrap gap-1.5">
-          {chips.map((chip) => (
-            <button
-              key={chip.query}
-              type="button"
-              onClick={() => send(chip.query)}
-              disabled={busy}
-              className="rounded-full border border-border bg-secondary/60 px-2.5 py-1 text-[11px] text-secondary-foreground transition-colors hover:border-primary/60 hover:text-primary disabled:opacity-50"
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            send(input)
-          }}
-          className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-2"
+      {/* Input Form */}
+      <form onSubmit={handleSubmit} className="relative flex items-center">
+        <span className="absolute left-3 text-cyan-400 font-bold">$</span>
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Type a command or question..."
+          disabled={loading}
+          className="w-full bg-slate-900/90 border border-cyan-500/30 rounded-lg py-2.5 pl-7 pr-10 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-all text-xs"
+        />
+        <button
+          type="submit"
+          disabled={loading || !input.trim()}
+          className="absolute right-2 p-1.5 rounded-md text-cyan-400 hover:text-cyan-200 disabled:opacity-30"
         >
-          <span className="shrink-0 font-mono text-xs text-primary">$</span>
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Type a command or question…"
-            aria-label="Terminal command input"
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
-          />
-          <button
-            type="submit"
-            disabled={busy || !input.trim()}
-            className="flex shrink-0 items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
-          >
-            <CornerDownLeft className="h-3.5 w-3.5" aria-hidden />
-            run
-          </button>
-        </form>
-      </div>
-    </section>
+          <CornerDownLeft className="w-4 h-4" />
+        </button>
+      </form>
+    </div>
   )
 })
