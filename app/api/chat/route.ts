@@ -53,6 +53,7 @@ export async function POST(req: Request) {
     `;
 
 const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey.trim()}`;
+    
     const payload = {
       contents: [
         {
