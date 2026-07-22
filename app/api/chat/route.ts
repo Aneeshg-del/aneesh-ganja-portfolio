@@ -52,13 +52,13 @@ export async function POST(req: Request) {
     - Always suggest a logical next step at the end (e.g., "Would you like to schedule a quick 15-minute chat on Aneesh's calendar or look at his 72-point Uber playbook?").
     `;
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey.trim()}`;
 
     const payload = {
       contents: [
         {
           role: "user",
-          parts: [{ text: `${systemInstruction}\n\nUser Question: ${userQuery}` }],
+          parts: [{ text: `System Instructions:\n${systemInstruction}\n\nUser Question: ${userQuery}` }],
         },
       ],
     };
@@ -70,13 +70,22 @@ export async function POST(req: Request) {
     });
 
     const data = await response.json();
+
+    if (data.error) {
+      console.error("Gemini API Error Detail:", data.error);
+      return Response.json({
+        role: "assistant",
+        content: `API Error: ${data.error.message || "Failed to parse query."}`,
+      });
+    }
+
     const replyText =
       data?.candidates?.[0]?.content?.parts?.[0]?.text ||
       "System offline. Unable to parse query response.";
 
     return Response.json({ role: "assistant", content: replyText });
   } catch (error) {
-    console.error("Gemini API Error:", error);
+    console.error("Gemini API Exception:", error);
     return Response.json(
       { role: "assistant", content: "Terminal error encountered while connecting to LLM core." },
       { status: 500 }
