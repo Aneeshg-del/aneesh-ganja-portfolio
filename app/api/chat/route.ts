@@ -52,7 +52,7 @@ export async function POST(req: Request) {
     - Always suggest a logical next step at the end (e.g., "Would you like to schedule a quick 15-minute chat on Aneesh's calendar or look at his 72-point Uber playbook?").
     `;
 
-const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey.trim()}`;
+const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey.trim()}`;
     
     const payload = {
       contents: [
