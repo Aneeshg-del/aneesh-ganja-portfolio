@@ -3,10 +3,10 @@ export async function POST(req: Request) {
     const { messages } = await req.json();
     const userQuery = messages[messages.length - 1]?.content || "";
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) {
       return Response.json(
-        { role: "assistant", content: "Error: GEMINI_API_KEY is not configured in Vercel environment variables." },
+        { role: "assistant", content: "Error: OPENAI_API_KEY is not configured in Vercel environment variables." },
         { status: 500 }
       );
     }
@@ -52,40 +52,44 @@ export async function POST(req: Request) {
     - Always suggest a logical next step at the end (e.g., "Would you like to schedule a quick 15-minute chat on Aneesh's calendar or look at his 72-point Uber playbook?").
     `;
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey.trim()}`;
+    // OpenAI REST API Endpoint using gpt-5.4-mini
+    const url = "https://api.openai.com/v1/chat/completions";
 
     const payload = {
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: `System Instructions:\n${systemInstruction}\n\nUser Question: ${userQuery}` }],
-        },
+      model: "gpt-5.4-mini",
+      messages: [
+        { role: "system", content: systemInstruction },
+        { role: "user", content: userQuery },
       ],
+      temperature: 0.7,
     };
 
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey.trim()}`,
+      },
       body: JSON.stringify(payload),
     });
 
     const data = await response.json();
 
     if (data.error) {
-      console.error("Gemini API Error Detail:", data.error);
+      console.error("OpenAI API Error Detail:", data.error);
       return Response.json({
         role: "assistant",
-        content: `API Error: ${data.error.message || "Failed to parse query."}`,
+        content: `OpenAI Error: ${data.error.message || "Failed to parse query."}`,
       });
     }
 
     const replyText =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      data?.choices?.[0]?.message?.content ||
       "System offline. Unable to parse query response.";
 
     return Response.json({ role: "assistant", content: replyText });
   } catch (error) {
-    console.error("Gemini API Exception:", error);
+    console.error("OpenAI API Exception:", error);
     return Response.json(
       { role: "assistant", content: "Terminal error encountered while connecting to LLM core." },
       { status: 500 }
